@@ -10,28 +10,34 @@ const Loading = ({ percent }: { percent: number }) => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [clicked, setClicked] = useState(false);
 
-  if (percent >= 100) {
-    setTimeout(() => {
-      setLoaded(true);
-      setTimeout(() => {
-        setIsLoaded(true);
-      }, 1000);
-    }, 600);
-  }
+  const complete = percent >= 100;
+  useEffect(() => {
+    if (!complete) return;
+    const welcomeTimer = window.setTimeout(() => setLoaded(true), 600);
+    const readyTimer = window.setTimeout(() => setIsLoaded(true), 1600);
+    return () => {
+      window.clearTimeout(welcomeTimer);
+      window.clearTimeout(readyTimer);
+    };
+  }, [complete]);
 
   useEffect(() => {
+    if (!isLoaded) return;
+    let cancelled = false;
+    let finishTimer: number | undefined;
     import("./utils/initialFX").then((module) => {
-      if (isLoaded) {
-        setClicked(true);
-        setTimeout(() => {
-          if (module.initialFX) {
-            module.initialFX();
-          }
-          setIsLoading(false);
-        }, 900);
-      }
+      if (cancelled) return;
+      setClicked(true);
+      finishTimer = window.setTimeout(() => {
+        module.initialFX();
+        setIsLoading(false);
+      }, 900);
     });
-  }, [isLoaded]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(finishTimer);
+    };
+  }, [isLoaded, setIsLoading]);
 
   function handleMouseMove(e: React.MouseEvent<HTMLElement>) {
     const { currentTarget: target } = e;
@@ -97,7 +103,7 @@ export const setProgress = (setLoading: (value: number) => void) => {
 
   let interval = setInterval(() => {
     if (percent <= 50) {
-      let rand = Math.round(Math.random() * 5);
+      const rand = Math.round(Math.random() * 5);
       percent = percent + rand;
       setLoading(percent);
     } else {
@@ -131,5 +137,5 @@ export const setProgress = (setLoading: (value: number) => void) => {
       }, 2);
     });
   }
-  return { loaded, percent, clear };
+  return { loaded, clear, stop: () => clearInterval(interval) };
 };

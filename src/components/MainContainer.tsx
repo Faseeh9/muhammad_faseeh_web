@@ -1,4 +1,4 @@
-import { lazy, PropsWithChildren, Suspense, useEffect, useState } from "react";
+import { lazy, PropsWithChildren, Suspense, useEffect, useRef, useState } from "react";
 import About from "./About";
 import Career from "./Career";
 import Certifications from "./Certifications";
@@ -15,22 +15,62 @@ import { DottedGlowBackground } from "./ui/dotted-glow-background";
 
 const TechStack = lazy(() => import("./TechStack"));
 
+const TechStackSection = () => {
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const [hasApproached, setHasApproached] = useState(false);
+  const [isNearby, setIsNearby] = useState(false);
+
+  useEffect(() => {
+    const margin = { rootMargin: "600px 0px", scrollMargin: "600px 0px" };
+    const observer = new IntersectionObserver(([entry]) => {
+      setIsNearby(entry.isIntersecting);
+      if (entry.isIntersecting) setHasApproached(true);
+    }, margin);
+    observer.observe(sectionRef.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div className="techstack" ref={sectionRef}>
+      <h2> My Techstack</h2>
+      {hasApproached && (
+        <Suspense>
+          <TechStack isActive={isNearby} />
+        </Suspense>
+      )}
+    </div>
+  );
+};
+
 const MainContainer = ({ children }: PropsWithChildren) => {
   const [isDesktopView, setIsDesktopView] = useState<boolean>(
     window.innerWidth > 1024
   );
 
   useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1025px)");
+    const updateLayout = () => setIsDesktopView(desktop.matches);
+    desktop.addEventListener("change", updateLayout);
+    updateLayout();
+    return () => desktop.removeEventListener("change", updateLayout);
+  }, []);
+
+  useEffect(() => {
+    let width = window.innerWidth;
+    let resizeTimer: number;
     const resizeHandler = () => {
-      setSplitText();
-      setIsDesktopView(window.innerWidth > 1024);
+      if (width === window.innerWidth) return;
+      width = window.innerWidth;
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(setSplitText, 150);
     };
-    resizeHandler();
+    setSplitText();
     window.addEventListener("resize", resizeHandler);
     return () => {
+      window.clearTimeout(resizeTimer);
       window.removeEventListener("resize", resizeHandler);
     };
-  }, [isDesktopView]);
+  }, []);
 
   return (
     <div className="container-main">
@@ -69,11 +109,7 @@ const MainContainer = ({ children }: PropsWithChildren) => {
             <Education />
             <Work />
             <Certifications />
-            {isDesktopView && (
-              <Suspense fallback={<div>Loading....</div>}>
-                <TechStack />
-              </Suspense>
-            )}
+            {isDesktopView && <TechStackSection />}
             <Contact />
           </div>
         </div>

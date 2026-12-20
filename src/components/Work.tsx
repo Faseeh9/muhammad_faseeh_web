@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import "./styles/Work.css";
 import WorkImage from "./WorkImage";
 import { MdArrowBack, MdArrowForward } from "react-icons/md";
@@ -9,6 +9,7 @@ const projects = [
     category: "Multimodal Explainable Threat Detection Framework",
     tools: "Streamlit, MobileNetV2, Random Forest, Grad-CAM, SHAP, FGSM, PGD",
     image: "/images/cybershield-ai.webp",
+    size: [1919, 909],
     link: "https://github.com/Faseeh9/CyberShield-AI",
   },
   {
@@ -16,6 +17,7 @@ const projects = [
     category: "Visual OCR Recognition System",
     tools: "Python, OpenCV, Tesseract, Computer Vision, Deep Learning",
     image: "/images/visual-ocr.webp",
+    size: [1885, 917],
     link: "https://github.com/Faseeh9/visual-ocr-recognition",
   },
   {
@@ -23,6 +25,7 @@ const projects = [
     category: "AI-Powered Music Generation",
     tools: "Python, TensorFlow, Keras, LSTM, MIDI Processing, Generative AI",
     image: "/images/musicgeneration-ai.webp",
+    size: [2790, 1472],
     link: "https://github.com/Faseeh9/CodeAlpha_MusicGenerationAI",
   },
   {
@@ -30,6 +33,7 @@ const projects = [
     category: "Language AI & NLP Tool",
     tools: "JavaScript, NLP, Language Processing, AI-Powered Text Analysis",
     image: "/images/lingua-ai.webp",
+    size: [1919, 964],
     link: "https://github.com/Faseeh9/CodeAlpha_LInguaAI",
   },
   {
@@ -37,6 +41,7 @@ const projects = [
     category: "Intelligent Recommendation System",
     tools: "Python, Collaborative Filtering, Content-Based Filtering, Scikit-learn, Pandas",
     image: "/images/ai-recommender.webp",
+    size: [1902, 1079],
     link: "https://github.com/Faseeh9/AI-Recommender",
   },
 ];
@@ -44,13 +49,18 @@ const projects = [
 const Work = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
+  const [loadImages, setLoadImages] = useState(false);
+  const section = useRef<HTMLDivElement>(null);
 
-  // Preload all project images on mount
   useEffect(() => {
-    projects.forEach((project) => {
-      const img = new Image();
-      img.src = project.image;
-    });
+    const margin = { rootMargin: "1000px 0px", scrollMargin: "1000px 0px" };
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setLoadImages(true);
+      observer.disconnect();
+    }, margin);
+    observer.observe(section.current!);
+    return () => observer.disconnect();
   }, []);
 
   const goToSlide = useCallback(
@@ -76,7 +86,7 @@ const Work = () => {
   }, [currentIndex, goToSlide]);
 
   return (
-    <div className="work-section" id="work">
+    <div className="work-section" id="work" ref={section}>
       <div className="work-container section-container">
         <h2>
           My <span>Projects</span>
@@ -129,7 +139,9 @@ const Work = () => {
                     </div>
                     <div className="carousel-image-wrapper">
                       <WorkImage
-                        image={project.image}
+                        image={loadImages ? project.image : undefined}
+                        width={project.size[0]}
+                        height={project.size[1]}
                         alt={project.title}
                         link={project.link}
                       />

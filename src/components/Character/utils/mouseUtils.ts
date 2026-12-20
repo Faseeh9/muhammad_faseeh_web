@@ -26,12 +26,17 @@ export const handleTouchEnd = (
     interpolationY: number
   ) => void
 ) => {
-  setTimeout(() => {
+  let interpolationTimer: number | undefined;
+  const resetTimer = window.setTimeout(() => {
     setMousePosition(0, 0, 0.03, 0.03);
-    setTimeout(() => {
+    interpolationTimer = window.setTimeout(() => {
       setMousePosition(0, 0, 0.1, 0.2);
     }, 1000);
   }, 2000);
+  return () => {
+    window.clearTimeout(resetTimer);
+    window.clearTimeout(interpolationTimer);
+  };
 };
 
 export const handleHeadRotation = (

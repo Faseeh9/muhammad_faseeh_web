@@ -23,21 +23,19 @@ const Navbar = () => {
     smoother.scrollTop(0);
     smoother.paused(true);
 
-    let links = document.querySelectorAll(".header ul a");
-    links.forEach((elem) => {
-      let element = elem as HTMLAnchorElement;
-      element.addEventListener("click", (e) => {
-        if (window.innerWidth > 1024) {
-          e.preventDefault();
-          let elem = e.currentTarget as HTMLAnchorElement;
-          let section = elem.getAttribute("data-href");
-          smoother.scrollTo(section, true, "top top");
-        }
-      });
-    });
-    window.addEventListener("resize", () => {
-      ScrollSmoother.refresh(true);
-    });
+    const links = document.querySelectorAll<HTMLAnchorElement>(".header ul a");
+    const onLinkClick = (event: MouseEvent) => {
+      if (window.innerWidth <= 1024) return;
+      const section = (event.currentTarget as HTMLAnchorElement).dataset.href;
+      if (!section) return;
+      event.preventDefault();
+      smoother.scrollTo(section, true, "top top");
+    };
+    links.forEach((link) => link.addEventListener("click", onLinkClick));
+    return () => {
+      links.forEach((link) => link.removeEventListener("click", onLinkClick));
+      smoother.kill();
+    };
   }, []);
   return (
     <>

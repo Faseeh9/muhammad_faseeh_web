@@ -11,47 +11,49 @@ const SocialIcons = () => {
   useEffect(() => {
     const social = document.getElementById("social") as HTMLElement;
 
-    social.querySelectorAll("span").forEach((item) => {
-      const elem = item as HTMLElement;
-      const link = elem.querySelector("a") as HTMLElement;
-
-      const rect = elem.getBoundingClientRect();
-      let mouseX = rect.width / 2;
-      let mouseY = rect.height / 2;
+    const cleanup = Array.from(social.querySelectorAll("span"), (elem) => {
+      const link = elem.querySelector("a")!;
+      let mouseX = 0;
+      let mouseY = 0;
       let currentX = 0;
       let currentY = 0;
+      let frame = 0;
 
       const updatePosition = () => {
-        currentX += (mouseX - currentX) * 0.1;
-        currentY += (mouseY - currentY) * 0.1;
-
-        link.style.setProperty("--siLeft", `${currentX}px`);
-        link.style.setProperty("--siTop", `${currentY}px`);
-
-        requestAnimationFrame(updatePosition);
+        const dx = mouseX - currentX;
+        const dy = mouseY - currentY;
+        const settled = Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1;
+        currentX += settled ? dx : dx * 0.1;
+        currentY += settled ? dy : dy * 0.1;
+        link.style.setProperty("--siX", `${currentX}px`);
+        link.style.setProperty("--siY", `${currentY}px`);
+        frame = settled ? 0 : requestAnimationFrame(updatePosition);
       };
 
-      const onMouseMove = (e: MouseEvent) => {
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-
-        if (x < 40 && x > 10 && y < 40 && y > 5) {
-          mouseX = x;
-          mouseY = y;
-        } else {
-          mouseX = rect.width / 2;
-          mouseY = rect.height / 2;
-        }
+      const moveTo = (nextX: number, nextY: number) => {
+        if (nextX === mouseX && nextY === mouseY) return;
+        mouseX = nextX;
+        mouseY = nextY;
+        if (!frame) frame = requestAnimationFrame(updatePosition);
       };
+      const onMouseMove = (event: MouseEvent) => {
+        const rect = elem.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        const within = x < 40 && x > 10 && y < 40 && y > 5;
+        moveTo(within ? x - rect.width / 2 : 0, within ? y - rect.height / 2 : 0);
+      };
+      const onMouseLeave = () => moveTo(0, 0);
 
-      document.addEventListener("mousemove", onMouseMove);
-
-      updatePosition();
-
+      elem.addEventListener("mousemove", onMouseMove, { passive: true });
+      elem.addEventListener("mouseleave", onMouseLeave);
       return () => {
+        cancelAnimationFrame(frame);
         elem.removeEventListener("mousemove", onMouseMove);
+        elem.removeEventListener("mouseleave", onMouseLeave);
       };
     });
+    return () => cleanup.forEach((remove) => remove());
   }, []);
 
   return (

@@ -157,29 +157,34 @@ export const DottedGlowBackground = ({
     if (!ctx) return;
 
     let raf = 0;
-    let stopped = false;
-
-    const dpr = Math.max(1, window.devicePixelRatio || 1);
-
-    const resize = () => {
-      const { width, height } = container.getBoundingClientRect();
-      el.width = Math.max(1, Math.floor(width * dpr));
-      el.height = Math.max(1, Math.floor(height * dpr));
-      el.style.width = `${Math.floor(width)}px`;
-      el.style.height = `${Math.floor(height)}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    const ro = new ResizeObserver(resize);
-    ro.observe(container);
-    resize();
-
-    // Precompute dot metadata for a medium-sized grid and regenerate on resize
+    let width = 0;
+    let height = 0;
+    let dpr = 0;
+    let gradient: CanvasGradient | undefined;
     let dots: { x: number; y: number; phase: number; speed: number }[] = [];
 
-    const regenDots = () => {
+    const resize = () => {
+      const next = container.getBoundingClientRect();
+      const nextDpr = Math.max(1, window.devicePixelRatio || 1);
+      if (next.width === width && next.height === height && nextDpr === dpr) return;
+      width = next.width;
+      height = next.height;
+      dpr = nextDpr;
+
+      el.width = Math.max(1, Math.floor(width * dpr));
+      el.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.shadowColor = resolvedGlowColor;
+      if (backgroundOpacity > 0) {
+        gradient = ctx.createRadialGradient(
+          width * 0.5, height * 0.4, Math.min(width, height) * 0.1,
+          width * 0.5, height * 0.5, Math.max(width, height) * 0.7,
+        );
+        gradient.addColorStop(0, "rgba(0,0,0,0)");
+        gradient.addColorStop(1, `rgba(0,0,0,${Math.min(backgroundOpacity, 1)})`);
+      }
+
       dots = [];
-      const { width, height } = container.getBoundingClientRect();
       const cols = Math.ceil(width / gap) + 2;
       const rows = Math.ceil(height / gap) + 2;
       const min = Math.min(speedMin, speedMax);
@@ -197,82 +202,40 @@ export const DottedGlowBackground = ({
       }
     };
 
-    const regenThrottled = () => {
-      regenDots();
-    };
-
-    regenDots();
+    const ro = new ResizeObserver(resize);
+    ro.observe(container);
+    window.addEventListener("resize", resize);
+    resize();
 
     const draw = (now: number) => {
-      if (stopped) return;
-      const { width, height } = container.getBoundingClientRect();
-
-      ctx.clearRect(0, 0, el.width, el.height);
-      ctx.globalAlpha = opacity;
-
-      // optional subtle background fade for depth (defaults to 0 = transparent)
-      if (backgroundOpacity > 0) {
-        const grad = ctx.createRadialGradient(
-          width * 0.5,
-          height * 0.4,
-          Math.min(width, height) * 0.1,
-          width * 0.5,
-          height * 0.5,
-          Math.max(width, height) * 0.7,
-        );
-        grad.addColorStop(0, "rgba(0,0,0,0)");
-        grad.addColorStop(
-          1,
-          `rgba(0,0,0,${Math.min(Math.max(backgroundOpacity, 0), 1)})`,
-        );
-        ctx.fillStyle = grad as unknown as CanvasGradient;
+      ctx.clearRect(0, 0, width, height);
+      if (gradient) {
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = opacity;
+        ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, width, height);
       }
 
-      // animate dots
-      ctx.save();
-      ctx.fillStyle = resolvedColor;
-
       const time = (now / 1000) * Math.max(speedScale, 0);
-      for (let i = 0; i < dots.length; i++) {
-        const d = dots[i];
-        // Linear triangle wave 0..1..0 for linear glow/dim
-        const mod = (time * d.speed + d.phase) % 2;
-        const lin = mod < 1 ? mod : 2 - mod; // 0..1..0
-        const a = 0.25 + 0.55 * lin; // 0.25..0.8 linearly
-
-        // draw glow when bright
-        if (a > 0.6) {
-          const glow = (a - 0.6) / 0.4; // 0..1
-          ctx.shadowColor = resolvedGlowColor;
-          ctx.shadowBlur = 6 * glow;
-        } else {
-          ctx.shadowColor = "transparent";
-          ctx.shadowBlur = 0;
-        }
-
-        ctx.globalAlpha = a * opacity;
+      ctx.fillStyle = resolvedColor;
+      for (const dot of dots) {
+        const wave = (time * dot.speed + dot.phase) % 2;
+        const alpha = 0.25 + 0.55 * (wave < 1 ? wave : 2 - wave);
+        ctx.shadowBlur = alpha > 0.6 ? 6 * (alpha - 0.6) / 0.4 : 0;
+        ctx.globalAlpha = alpha * opacity;
         ctx.beginPath();
-        ctx.arc(d.x, d.y, radius, 0, Math.PI * 2);
+        ctx.arc(dot.x, dot.y, radius, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.restore();
 
       raf = requestAnimationFrame(draw);
     };
 
-    const handleResize = () => {
-      resize();
-      regenThrottled();
-    };
-
-    window.addEventListener("resize", handleResize);
     raf = requestAnimationFrame(draw);
 
     return () => {
-      stopped = true;
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("resize", resize);
       ro.disconnect();
     };
   }, [
