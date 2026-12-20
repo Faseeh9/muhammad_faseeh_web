@@ -1,8 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { MdArrowOutward } from "react-icons/md";
 
 interface Props {
-  image: string;
+  image?: string;
+  width: number;
+  height: number;
   alt?: string;
   video?: string;
   link?: string;
@@ -11,16 +13,7 @@ interface Props {
 const WorkImage = (props: Props) => {
   const [isVideo, setIsVideo] = useState(false);
   const [video, setVideo] = useState("");
-  const [imageLoaded, setImageLoaded] = useState(true); // Default to true to show immediately
   const [imageError, setImageError] = useState(false);
-  
-  // Preload image
-  useEffect(() => {
-    const img = new Image();
-    img.src = props.image;
-    img.onload = () => setImageLoaded(true);
-    img.onerror = () => setImageError(true);
-  }, [props.image]);
 
   const handleMouseEnter = async () => {
     if (props.video) {
@@ -51,16 +44,16 @@ const WorkImage = (props: Props) => {
           <img 
             src={props.image} 
             alt={props.alt} 
-            loading="eager"
+            width={props.width}
+            height={props.height}
+            decoding="async"
             style={{ 
-              opacity: imageLoaded ? 1 : 0, 
-              transition: 'opacity 0.2s ease',
+              visibility: props.image ? 'visible' : 'hidden',
               maxWidth: '100%',
               maxHeight: '400px',
               width: 'auto',
               height: 'auto'
             }}
-            onLoad={() => setImageLoaded(true)}
             onError={() => setImageError(true)}
           />
         )}
